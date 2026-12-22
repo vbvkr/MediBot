@@ -1,13 +1,22 @@
 FROM python:3.11-slim
 
-WORKDIR /app
+# Run as a non-root user (uid 1000), as required by Hugging Face Spaces
+RUN useradd -m -u 1000 user
+USER user
+ENV HOME=/home/user \
+    PATH=/home/user/.local/bin:$PATH \
+    PORT=7860
 
-COPY requirements.txt .
+WORKDIR $HOME/app
 
+# CPU-only PyTorch keeps the image small (no CUDA libraries)
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+
+COPY --chown=user requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+COPY --chown=user . .
 
-EXPOSE 8080
+EXPOSE 7860
 
 CMD ["python", "app.py"]

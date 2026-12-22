@@ -22,7 +22,9 @@ pc=Pinecone(api_key=PINECONE_API_KEY)
 
 index_name="medical-chatbot"  
 
-if not pc.has_index(index_name):
+index_exists = pc.has_index(index_name)
+
+if not index_exists:
     pc.create_index(
         name=index_name, 
         dimension= 384,   #dimension of embeddings
@@ -57,4 +59,6 @@ def push_records(index_name, embeddings, text_chunk=None):
     return docsearch
 
 
-records= push_records(index_name, embeddings)
+# Upload the chunks only when the index was just created, so re-running
+# this script never duplicates the documents.
+records = push_records(index_name, embeddings, None if index_exists else text_chunk)

@@ -104,9 +104,7 @@ Place your medical PDF(s) in a `data/` folder at the project root, then run:
 python store_index.py
 ```
 
-This creates the `medical-chatbot` Pinecone index (384 dimensions, cosine metric, AWS `us-east-1`) if it doesn't already exist.
-
-> **Note:** to upload the chunks the first time, `push_records` must receive the text chunks, so change the last line of `store_index.py` to `push_records(index_name, embeddings, text_chunk)`. After the index is populated, call it without `text_chunk` so the documents aren't uploaded again.
+This creates the `medical-chatbot` Pinecone index (384 dimensions, cosine metric, AWS `us-east-1`) and uploads the document chunks. If the index already exists, the script leaves it as is, so documents are never uploaded twice.
 
 ### 5. Run the app
 
@@ -122,11 +120,13 @@ Open **http://localhost:8080** in your browser and start asking questions.
 
 ```bash
 docker build -t medibot .
-docker run -p 8080:8080 \
+docker run -p 7860:7860 \
   -e PINECONE_API_KEY=your_pinecone_api_key \
   -e GROQ_API_KEY=your_groq_api_key \
   medibot
 ```
+
+Then open **http://localhost:7860**.
 
 ---
 
