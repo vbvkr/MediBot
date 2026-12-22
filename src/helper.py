@@ -1,14 +1,15 @@
-from langchain_community.document_loaders import PyMuPDFLoader, DirectoryLoader
-from langchain.text_splitter import RecursiveCharacterTextSplitter
 from typing import List
 from langchain_core.documents import Document
-from langchain_community.embeddings import HuggingFaceEmbeddings
+from langchain_pinecone import PineconeEmbeddings
 
 
 
 #Extract text from pdf files 
 
 def load_pdf_files(data):
+    # imported here so the web app doesn't need the PDF libraries
+    from langchain_community.document_loaders import PyMuPDFLoader, DirectoryLoader
+
     loader=DirectoryLoader(
         data, 
         glob="*.pdf", 
@@ -43,6 +44,8 @@ def filter_to_minimal_docs(docs: List[Document])-> List[Document]:
 # split data into text chunks 
 
 def text_split(minimal_docs):
+    from langchain.text_splitter import RecursiveCharacterTextSplitter
+
     text_splitter=RecursiveCharacterTextSplitter(
         chunk_size= 500,
         chunk_overlap=20
@@ -53,14 +56,17 @@ def text_split(minimal_docs):
 
 
 
-#download embedding model from hugging face
+# embedding model hosted by Pinecone (no local model download, keeps the app light)
+
+EMBEDDING_MODEL = "multilingual-e5-large"
+EMBEDDING_DIMENSION = 1024
+
 
 def donwload_embeddings():
-    #download and return the hugging face embedding model
-    
-    model_name= "sentence-transformers/all-MiniLM-L6-v2"
-    embeddings= HuggingFaceEmbeddings(
-        model_name= model_name
+    #return the Pinecone-hosted embedding model (reads PINECONE_API_KEY from the environment)
+
+    embeddings= PineconeEmbeddings(
+        model=EMBEDDING_MODEL
     )
-    
+
     return embeddings

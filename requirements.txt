@@ -4,13 +4,11 @@ langchain-community==0.3.26
 langchain-groq==0.3.2
 
 flask==3.1.1
-sentence-transformers==4.1.0
+gunicorn
 pypdf==5.6.1
+pymupdf
 python-dotenv==1.1.0
 
 langchain-pinecone==0.2.8
 pinecone==7.3.0
 
-huggingface-hub
-transformers
-torch

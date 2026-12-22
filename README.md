@@ -2,7 +2,7 @@
 
 MediBot is a medical question-answering chatbot built with **LangChain** and **retrieval-augmented generation (RAG)**. Instead of relying on whatever a large language model happens to "remember", MediBot first retrieves relevant passages from a medical knowledge corpus stored in **Pinecone**, then asks the LLM to answer *only* from that retrieved context. The result is grounded, context-aware answers rather than unverified LLM output, served through a lightweight **Flask** web interface.
 
-**Tech stack:** Python · LangChain · Pinecone · Flask · Hugging Face Sentence Transformers · Groq (Llama 3.1) · Docker · AWS (ECR + EC2) · GitHub Actions
+**Tech stack:** Python · LangChain · Pinecone (vector DB + hosted embeddings) · Flask · Groq (GPT-OSS 20B) · Gunicorn · Render · Docker · GitHub Actions
 
 ---
 
@@ -10,10 +10,10 @@ MediBot is a medical question-answering chatbot built with **LangChain** and **r
 
 - **Retrieval-augmented generation:** every answer is built from the top matching chunks of the medical corpus, not from the model's memory alone.
 - **Grounded, concise responses:** the system prompt tells the model to answer only from the retrieved context, to keep answers to at most three sentences, and to say "I don't know" when the context doesn't cover the question.
-- **Semantic search:** documents are embedded with `sentence-transformers/all-MiniLM-L6-v2` (384-dimensional) and searched by cosine similarity in a Pinecone serverless index.
-- **Fast inference:** uses Groq's `llama-3.1-8b-instant` model (temperature 0.3) for low-latency responses.
+- **Semantic search:** documents are embedded with Pinecone's hosted `multilingual-e5-large` model (1024-dimensional) and searched by cosine similarity in a Pinecone serverless index. Because no model runs locally, the app needs very little memory.
+- **Fast inference:** uses the open-weight `openai/gpt-oss-20b` model on Groq (temperature 0.3) for low-latency responses. Set the `GROQ_MODEL` environment variable to use a different Groq model.
 - **Web chat UI:** a simple Flask front end with an HTML/CSS/JS chat page.
-- **Containerised and CI/CD-ready:** a Dockerfile plus a GitHub Actions workflow that builds the image, pushes it to Amazon ECR, and deploys it to an EC2 instance.
+- **Deployed:** runs on Render with Gunicorn, configured with a one-click `render.yaml` blueprint. A Dockerfile and an optional AWS (ECR + EC2) GitHub Actions pipeline are included too.
 
 ---
 
@@ -22,18 +22,18 @@ MediBot is a medical question-answering chatbot built with **LangChain** and **r
 ```
                  ┌──────────────────── Indexing (one-time) ────────────────────┐
   Medical PDFs ──► PyMuPDF loader ──► Text splitter (500 chars, 20 overlap) ──►
-                   HuggingFace embeddings (MiniLM-L6-v2) ──► Pinecone index
+                   Pinecone embeddings (multilingual-e5-large) ──► Pinecone index
                  └─────────────────────────────────────────────────────────────┘
 
                  ┌──────────────────── Query (per message) ────────────────────┐
   User question ──► Embed ──► Pinecone similarity search (top-k = 3) ──►
                     Prompt (system prompt + retrieved context + question) ──►
-                    Groq Llama 3.1 ──► Grounded answer ──► Flask UI
+                    Groq GPT-OSS 20B ──► Grounded answer ──► Flask UI
                  └─────────────────────────────────────────────────────────────┘
 ```
 
 1. **Ingest:** PDFs in `data/` are loaded with `PyMuPDFLoader`, reduced to their page content and source metadata, and split into overlapping chunks.
-2. **Embed and store:** each chunk is embedded and upserted into the `medical-chatbot` Pinecone index.
+2. **Embed and store:** each chunk is embedded and upserted into the `medical-chatbot` Pinecone index in batches, with automatic retries when rate-limited.
 3. **Retrieve:** at query time, the user's question is embedded and the 3 most similar chunks are fetched.
 4. **Generate:** LangChain's `create_stuff_documents_chain` and `create_retrieval_chain` pass the chunks and the question to the LLM, which returns a concise answer grounded in that context.
 
@@ -56,7 +56,8 @@ MediBot/
 ├── research/
 │   └── trials.ipynb        # Experimentation notebook
 ├── .github/workflows/
-│   └── cicd.yaml           # Build → ECR → EC2 deployment pipeline
+│   └── cicd.yaml           # Optional Build → ECR → EC2 deployment pipeline
+├── render.yaml             # Render deployment blueprint
 ├── dockerfile
 ├── requirements.txt
 └── setup.py
@@ -98,13 +99,13 @@ GROQ_API_KEY=your_groq_api_key
 
 ### 4. Add your medical corpus and build the index
 
-Place your medical PDF(s) in a `data/` folder at the project root, then run:
+Place your medical PDF(s) in a `data/` folder at the project root (see [Knowledge base](#knowledge-base) for the one used here), then run:
 
 ```bash
 python store_index.py
 ```
 
-This creates the `medical-chatbot` Pinecone index (384 dimensions, cosine metric, AWS `us-east-1`) and uploads the document chunks. If the index already exists, the script leaves it as is, so documents are never uploaded twice.
+This creates the `medical-chatbot` Pinecone index (1024 dimensions, cosine metric, AWS `us-east-1`) and uploads the document chunks. Each chunk has a fixed ID and the script skips the upload when the index is already complete, so re-running it never duplicates documents.
 
 ### 5. Run the app
 
@@ -113,6 +114,18 @@ python app.py
 ```
 
 Open **http://localhost:8080** in your browser and start asking questions.
+
+---
+
+## Deploying to Render (free)
+
+1. Sign in at [render.com](https://render.com) with GitHub.
+2. Click **New → Blueprint** and select this repository. Render reads `render.yaml`.
+3. Enter your `PINECONE_API_KEY` and `GROQ_API_KEY` when prompted, then click **Apply**.
+
+Render builds the app and gives it a public `onrender.com` URL. On the free plan the app sleeps after 15 minutes without traffic, so the first request after that takes about a minute.
+
+> Build the Pinecone index locally (step 4 above) before deploying: the web app only reads from it.
 
 ---
 
@@ -130,7 +143,7 @@ Then open **http://localhost:7860**.
 
 ---
 
-## Deployment (CI/CD)
+## Optional: AWS deployment (CI/CD)
 
 The GitHub Actions workflow in `.github/workflows/cicd.yaml` is triggered manually (**Actions → Deploy Application Docker Image to EC2 instance → Run workflow**). When run, it:
 
@@ -156,6 +169,12 @@ Add these repository secrets to use it:
 | --- | --- | --- | --- |
 | `GET` | `/` | — | Chat UI |
 | `POST` | `/get` | `{"message": "What are the symptoms of anemia?"}` | `{"response": "..."}` |
+
+---
+
+## Knowledge base
+
+The live demo's index is built from [*Medical-Surgical Nursing*](https://openstax.org/details/books/medical-surgical-nursing) by OpenStax, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The PDF itself is not included in this repository.
 
 ---
 

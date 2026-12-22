@@ -9,9 +9,6 @@ ENV HOME=/home/user \
 
 WORKDIR $HOME/app
 
-# CPU-only PyTorch keeps the image small (no CUDA libraries)
-RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
-
 COPY --chown=user requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
@@ -19,4 +16,4 @@ COPY --chown=user . .
 
 EXPOSE 7860
 
-CMD ["python", "app.py"]
+CMD gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --timeout 120

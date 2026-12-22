@@ -1,9 +1,10 @@
 from dotenv import load_dotenv
 import os 
+import time
 from pinecone import Pinecone
 from pinecone import ServerlessSpec
 from langchain_pinecone import PineconeVectorStore
-from src.helper import load_pdf_files, filter_to_minimal_docs, text_split, donwload_embeddings
+from src.helper import load_pdf_files, filter_to_minimal_docs, text_split, donwload_embeddings, EMBEDDING_DIMENSION
 
 
 
@@ -22,12 +23,10 @@ pc=Pinecone(api_key=PINECONE_API_KEY)
 
 index_name="medical-chatbot"  
 
-index_exists = pc.has_index(index_name)
-
-if not index_exists:
+if not pc.has_index(index_name):
     pc.create_index(
         name=index_name, 
-        dimension= 384,   #dimension of embeddings
+        dimension= EMBEDDING_DIMENSION,   #dimension of embeddings
         metric= "cosine",   #cosine similarity
         spec= ServerlessSpec(cloud="aws", region="us-east-1")
     )
@@ -36,29 +35,40 @@ index= pc.Index(index_name)
 
 
 
-def push_records(index_name, embeddings, text_chunk=None):
-#push records - do not run again if run once 
+def push_records(index_name, embeddings, text_chunk=None, batch_size=500):
+    #push records in batches; each chunk gets a fixed id, so re-running overwrites instead of duplicating
 
-    if text_chunk is not None:
-        docsearch = PineconeVectorStore.from_documents(
-            documents=text_chunk,
-            embedding=embeddings,
-            index_name=index_name
-        )
-        print("adding new text")
-        
-    else:
-        #if data is already existing in the index then run this
+    docsearch = PineconeVectorStore.from_existing_index(
+        index_name=index_name,
+        embedding=embeddings
+    )
 
-        docsearch = PineconeVectorStore.from_existing_index(
-            index_name=index_name,
-            embedding=embeddings
-        ) 
+    if text_chunk is None:
         print("text updated already")
-        
+        return docsearch
+
+    for start in range(0, len(text_chunk), batch_size):
+        batch = text_chunk[start:start + batch_size]
+        ids = [f"chunk-{i}" for i in range(start, start + len(batch))]
+        for attempt in range(10):
+            try:
+                docsearch.add_documents(batch, ids=ids)
+                break
+            except Exception as e:
+                # Pinecone's free tier limits embedding tokens per minute: wait and retry
+                if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
+                    print("rate limited, waiting 60s...")
+                    time.sleep(60)
+                else:
+                    raise
+        else:
+            raise RuntimeError("upload kept getting rate limited")
+        print(f"uploaded {start + len(batch)}/{len(text_chunk)} chunks", flush=True)
+
     return docsearch
 
 
-# Upload the chunks only when the index was just created, so re-running
-# this script never duplicates the documents.
-records = push_records(index_name, embeddings, None if index_exists else text_chunk)
+# Upload only if the index doesn't already hold every chunk (new or partly uploaded),
+# so re-running this script never re-embeds a complete index.
+vector_count = index.describe_index_stats().total_vector_count
+records = push_records(index_name, embeddings, text_chunk if vector_count < len(text_chunk) else None)

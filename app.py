@@ -29,7 +29,7 @@ docsearch = PineconeVectorStore.from_existing_index(
 
 retriever=docsearch.as_retriever(search_type= "similarity", search_kwargs={"k":3}) #return 3 releavmt responses
 
-chatmodel= ChatGroq(model="llama-3.1-8b-instant",
+chatmodel= ChatGroq(model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
                     temperature=0.3
                     )
 
