@@ -1,4 +1,5 @@
 from flask import Flask, render_template, jsonify, request
+from flask_cors import CORS
 from src.helper import donwload_embeddings
 from langchain_pinecone import PineconeVectorStore
 from langchain_groq import ChatGroq
@@ -10,6 +11,9 @@ import os
 from dotenv import load_dotenv
 
 app =Flask(__name__, template_folder='templates')
+
+# allow the GitHub Pages front end to call the API from another origin
+CORS(app, resources={r"/get": {"origins": os.getenv("ALLOWED_ORIGINS", "https://vbvkr.github.io").split(",")}})
 
 
 load_dotenv()

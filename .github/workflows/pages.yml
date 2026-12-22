@@ -1,0 +1,55 @@
+name: Deploy chat UI to GitHub Pages
+
+# Builds a static copy of the chat page that talks to the Flask API on Render.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "templates/**"
+      - "static/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  API_BASE: https://medibot-qrfa.onrender.com
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build static site
+        run: |
+          mkdir -p site/static
+          cp static/* site/static/
+          # replace Flask's url_for() with relative paths and point the page at the API
+          sed -e "s|{{ url_for('static', filename='\([^']*\)') }}|static/\1|g" \
+              -e "s|<script src=|<script>window.MEDIBOT_API_BASE = \"$API_BASE\";</script>\n  <script src=|" \
+              templates/frontpage.html > site/index.html
+          cat site/index.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

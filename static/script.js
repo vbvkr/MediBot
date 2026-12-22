@@ -1,3 +1,7 @@
+// Where the Flask backend lives: same origin by default; the GitHub Pages build
+// sets window.MEDIBOT_API_BASE to the Render URL.
+const API_BASE = window.MEDIBOT_API_BASE || "";
+
 async function sendMessage() {
 
     let input = document.getElementById("userInput");
@@ -42,7 +46,12 @@ async function sendMessage() {
 
         // API CALL
 
-        const response = await fetch("/get", {
+        // free hosting sleeps when idle: tell the user if the first reply is slow
+        const slowTimer = setTimeout(() => {
+            botMessage.innerText = "Waking up the server, this can take up to a minute...";
+        }, 5000);
+
+        const response = await fetch(API_BASE + "/get", {
 
             method: "POST",
 
@@ -55,6 +64,12 @@ async function sendMessage() {
             })
 
         });
+
+        clearTimeout(slowTimer);
+
+        if (!response.ok) {
+            throw new Error("Server returned " + response.status);
+        }
 
         const data = await response.json();
 
