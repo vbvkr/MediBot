@@ -2,6 +2,8 @@
 
 MediBot is a medical question-answering chatbot built with **LangChain** and **retrieval-augmented generation (RAG)**. Instead of relying on whatever a large language model happens to "remember", MediBot first retrieves relevant passages from a medical knowledge corpus stored in **Pinecone**, then asks the LLM to answer *only* from that retrieved context. The result is grounded, context-aware answers rather than unverified LLM output, served through a lightweight **Flask** web interface.
 
+🔗 **Live demo:** [medibot-qrfa.onrender.com](https://medibot-qrfa.onrender.com) *(free hosting: the first load after a quiet period can take about a minute)*
+
 **Tech stack:** Python · LangChain · Pinecone (vector DB + hosted embeddings) · Flask · Groq (GPT-OSS 20B) · Gunicorn · Render · Docker · GitHub Actions
 
 ---
