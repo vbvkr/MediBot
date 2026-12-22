@@ -2,7 +2,7 @@
 
 MediBot is a medical question-answering chatbot built with **LangChain** and **retrieval-augmented generation (RAG)**. Instead of relying on whatever a large language model happens to "remember", MediBot first retrieves relevant passages from a medical knowledge corpus stored in **Pinecone**, then asks the LLM to answer *only* from that retrieved context. The result is grounded, context-aware answers rather than unverified LLM output, served through a lightweight **Flask** web interface.
 
-🔗 **Live demo:** [medibot-qrfa.onrender.com](https://medibot-qrfa.onrender.com) *(free hosting: the first load after a quiet period can take about a minute)*
+🔗 **Live demo:** [vbvkr.github.io/MediBot](https://vbvkr.github.io/MediBot/) *(front end on GitHub Pages, API on [Render](https://medibot-qrfa.onrender.com); the backend sleeps when idle, so the first answer after a quiet period can take about a minute)*
 
 **Tech stack:** Python · LangChain · Pinecone (vector DB + hosted embeddings) · Flask · Groq (GPT-OSS 20B) · Gunicorn · Render · Docker · GitHub Actions
 
@@ -128,6 +128,10 @@ Open **http://localhost:8080** in your browser and start asking questions.
 Render builds the app and gives it a public `onrender.com` URL. On the free plan the app sleeps after 15 minutes without traffic, so the first request after that takes about a minute.
 
 > Build the Pinecone index locally (step 4 above) before deploying: the web app only reads from it.
+
+### GitHub Pages front end
+
+`.github/workflows/pages.yml` publishes a static copy of the chat page to GitHub Pages whenever `templates/` or `static/` change. The page sends questions to the Render API (set by `API_BASE` in the workflow). The API only accepts browser requests from origins listed in the `ALLOWED_ORIGINS` environment variable (default `https://vbvkr.github.io`).
 
 ---
 
