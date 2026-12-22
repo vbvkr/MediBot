@@ -14,6 +14,11 @@ app =Flask(__name__, template_folder='templates')
 
 load_dotenv()
 
+# strip stray whitespace/newlines (easy to paste into a hosting dashboard by accident)
+for key in ("PINECONE_API_KEY", "GROQ_API_KEY"):
+    if os.getenv(key):
+        os.environ[key] = os.environ[key].strip()
+
 PINECONE_API_KEY= os.getenv("PINECONE_API_KEY")
 GROQ_API_KEY=os.getenv("GROQ_API_KEY")
 
